@@ -1,0 +1,5 @@
+# Starter requirements only; this is not a pip freeze because the live probe is deferred.
+inspect-ai==0.3.263
+openai==3.14.0
+# Install from the Neural Magic fork as required by evals-refresh/AGENTS.md:
+# pip install git+https://github.com/neuralmagic/inspect_evals.git

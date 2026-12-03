@@ -1,0 +1,3 @@
+# Starter requirement only; this is not a pip freeze because the live probe is deferred.
+# Use a build that supports `--kv-cache-dtype fp8_per_token_head`.
+vllm>=0.22
