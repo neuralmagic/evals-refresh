@@ -1,6 +1,6 @@
 ---
 name: RedHatAI eval queue run
-description: Use when asked to evaluate the next model (or a model) from the RedHatAI eval queue, given a number of GPUs to use. Picks a random quantized model from the private RedHatAI "Eval Queue" HF collection that fits the given GPUs, evaluates it on GPQA-Diamond, MMLU-Pro, SWE-bench-verified and Terminal-Bench 2.1 — plus the unquantized base model on the same benchmarks when it fits in VRAM, otherwise with baselines taken from the base model's model card — updates the model's HF card, and removes it from the collection. Maintaining the queue itself is the redhatai-queue-refresh skill's job.
+description: Use when asked to evaluate the next model (or a model) from the RedHatAI eval queue, given a number of GPUs to use. Picks a random quantized model from the private RedHatAI "Eval Queue" HF collection that fits the given GPUs, evaluates it on GPQA-Diamond, MMLU-Pro, SWE-bench-verified and Terminal-Bench 2.1, recording each benchmark's output token statistics (mean and p99 output tokens) — plus the unquantized base model on the same benchmarks when it fits in VRAM, otherwise with baselines taken from the base model's model card — updates the model's HF card, and removes it from the collection. Maintaining the queue itself is the redhatai-queue-refresh skill's job.
 ---
 
 # RedHatAI eval queue run
@@ -100,6 +100,19 @@ it first (especially §1, §3, §5–§11), plus `local_env_notes.md` and
    `sample.events`, not `sample.messages`). Then fill each README from the §6 template —
    headline scores over all samples — and regenerate `server_requirements.txt` /
    `client_requirements.txt` from the venvs that produced the results.
+8. Compute every benchmark's output token statistics: the mean number of output tokens and
+   the p99 highest number of output tokens, one pair per benchmark. Take the per-sample
+   output-token counts that fill the README table's `output` column — `s.output.usage`
+   output tokens (§5), cumulative over agent turns for the agentic two — and compute their
+   mean and 99th percentile, linear interpolation between order statistics
+   (`numpy.percentile(counts, 99)`). Record the pair by adding a `p99` row to the
+   `tokens / sample` table (this skill's extension of the §6 template) with its `output`
+   cell filled and the input / reasoning cells left as `—`; the mean is the table's `mean`
+   / `output` cell. A p99 at or near the task's `max_tokens` means truncated generations,
+   not natural output length — say so in the table's note line. For a reused in-repo run
+   (step 2 above), recompute the pair from its `.eval` logs when they are still on disk; if
+   they are gone, report "not available (logs not kept)" instead of estimating. The §3
+   baseline runs are ordinary task dirs and get their own pairs.
 
 ## 3. Baseline: the unquantized model
 
@@ -125,8 +138,11 @@ it first (especially §1, §3, §5–§11), plus `local_env_notes.md` and
 2. Load the live card (`huggingface_hub` `ModelCard.load`), append a new evaluation section
    following the card's existing convention (`## Evaluation vN`, incrementing N), and push
    with `push_to_hub`. The section contains: a results table (benchmark | this model |
-   unquantized baseline | recovery) covering the four benchmarks plus any reused in-repo
-   runs; the all-samples headline scores; the `eval.model_generate_config` line, epochs,
+   unquantized baseline | recovery | mean output tokens | p99 output tokens) covering the
+   four benchmarks plus any reused in-repo runs — the two token-stat columns carry the §2
+   step-8 pair, filled for this model and for a locally-run baseline (§3), empty for a
+   baseline taken from the base model's card, which reports no token statistics; the
+   all-samples headline scores; the `eval.model_generate_config` line, epochs,
    vLLM version, GPU count and type, and date; and the note on where the baseline came from
    (local run vs the base model's card). Preserve every other part of the card — change only
    the section you add.
@@ -148,6 +164,7 @@ it first (especially §1, §3, §5–§11), plus `local_env_notes.md` and
    host-specific outside `local_env_notes.local.md`).
 3. Leave the new task directories in the working tree and list them for the user —
    committing is the repo owner's job (AGENTS.md §3).
-4. Report to the user: what ran, the four scores next to the baseline's, token/limit stats
-   worth noting, leaks found in the audit (if any), the card diff pushed, and the queue's new
+4. Report to the user: what ran, the four scores next to the baseline's, every benchmark's
+   output token statistics (mean and p99 output tokens), other token/limit stats worth
+   noting, leaks found in the audit (if any), the card diff pushed, and the queue's new
    state (`collection list`).
