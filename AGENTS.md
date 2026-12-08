@@ -114,6 +114,15 @@ which git ignores; read it too if it exists.
   separately and compute stderr the same way. Never headline a scored-only rate: errored samples differ between
   models, and they are often the longest, unfinished trajectories. Some older READMEs headline errors-excluded
   numbers; recompute their all-samples figure before comparing with them.
+- **Every benchmark reports its output token statistics: the mean and the p99 of per-sample output
+  tokens.** One pair per benchmark, computed across its tasks from the per-sample output-token counts
+  behind the Results `tokens / sample` table's `output` column (cumulative over agent turns for
+  agentic tasks): the mean is that column's `mean` cell; the p99 — the 99th percentile of the counts,
+  linear interpolation between order statistics (`numpy.percentile(counts, 99)`) — goes in a `p99` row
+  of the same table with only its `output` cell filled (section 6). A p99 at or near the task's
+  `max_tokens` means truncated generations, not natural output length — say so in the table's note
+  line. Never estimate the pair: if the logs that produced a run are gone, report "not available
+  (logs not kept)".
 - **One task directory, one server.** Do not add multi-model orchestration, judges on split GPUs,
   or background daemons. If a task needs a judge, run judging as a separate phase
   (`inspect eval --no-score`, then `inspect score --model-role grader=...`) and document it.
@@ -156,6 +165,7 @@ During Docker image builds it reports no running eval; watch the eval's stdout i
 Read results programmatically (this is how README numbers are produced):
 
 ```python
+import numpy as np
 from inspect_ai.log import read_eval_log
 log = read_eval_log("logs/<file>.eval")
 log.eval.model_generate_config      # the config line for the README
@@ -165,6 +175,9 @@ for s in log.samples:
     s.output.usage                  # per-sample tokens (reasoning counted separately)
     s.output.stop_reason            # "stop" or "max_tokens"
     s.scores, s.error, s.limit      # verdict, infra error, time/message limit hit
+counts = [s.output.usage.output_tokens for s in log.samples]   # per-sample output tokens; for agentic
+                                                               # tasks, cumulative over agent turns
+np.mean(counts), np.percentile(counts, 99)                     # the mean and p99 output tokens (section 3)
 ```
 
 If a run is interrupted, `inspect eval-retry logs/<file>.eval` reruns only unfinished samples and
@@ -199,7 +212,9 @@ With model generation config:
 the following scores and token stats are obtained:
 | metric | value |                       accuracy (pass@1, or avg@N if asked for), stderr, per-epoch, samples,
                                           truncated / time-limit hits, unparsed / no-solution, sample errors
-| tokens / sample | input | output | reasoning |   mean / median / max
+| tokens / sample | input | output | reasoning |   mean / median / max, plus a p99 row with only its output cell
+                                          filled (`—` for input and reasoning) — the output token statistics
+                                          every benchmark reports (section 3)
 <one line on how to read the token numbers if non-obvious; list of always-failing tasks for agentic evals>
 ## Patches for upstream   (every upstream defect this task needed fixed: the PR/issue link, and how this dir
                             consumes the fix from the fork - a pip install from the fork branch or a Harbor registry
