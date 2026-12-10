@@ -1,25 +1,35 @@
 #!/usr/bin/env bash
 # Local glue, specific to one server: venvs, GPUs, serve in background, eval, tear down.
 # Treat this as a template and adapt paths/GPUs to your own environment.
-# GPU 2 of this host (8x B200) is held for these evals with `chg reserve`; check
-# `chg status` before running. A model's task dirs share one server: while it is up,
-# the other tasks' run_eval.sh can be pointed at the same PORT.
-# knowledge-task client venv: inspect-ai 0.3.263, inspect-evals 0.20.0 (fork),
-# openai 3.14.0, instruction_following_eval (needed by ifeval).
+# Host: 8x NVIDIA H100 80GB shared with other tenants - check `nvidia-smi` before
+# running; GPU 0 is the default (pass CUDA_VISIBLE_DEVICES to override). A model's
+# task dirs share one server: while it is up, the other tasks' run_eval.sh can be
+# pointed at the same PORT.
+# Server venv (/data/kylesayrs/venvs/vllm-zaya-prod): Zyphra vLLM fork
+# github.com/Zyphra/vllm-zaya-diffusion branch prod at c1a8f6a69f, editable
+# precompiled install (VLLM_USE_PRECOMPILED, nightly wheel of its upstream base
+# 34b780fe6, cu130 variant) plus two working-tree fixes the quantized checkpoint
+# needs in the fork's Zaya loader (expanded per-expert weight names, quantized CCA
+# projection in prepare_weights) - documented in the README and the
+# server_requirements.txt header.
+# knowledge-task client venv (/data/kylesayrs/venvs/inspect-zaya): inspect-ai
+# 0.3.263, inspect-evals at the neuralmagic fork's v0.20.0 release commit
+# (360484a0), openai 3.14.0, instruction_following_eval (ifeval checker),
+# agent-client-protocol 0.12.1 (newer breaks inspect-ai 0.3.263's ACP import).
 
 set -euo pipefail
 
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-2}"
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 export PORT="${PORT:-8020}"
 export MODEL="${MODEL:-inference-optimization/Zaya1.5-8B-Diffusion-Final-MXFP4xFP8}"
 export MODEL_PATH="${MODEL_PATH:-/data/kylesayrs/hub/models--inference-optimization--Zaya1.5-8B-Diffusion-Final-MXFP4xFP8/snapshots/34c6fced1be666363965dfa048a9e13561e9016f}"
-# Where the eval client resolves cached HF datasets (matches this host's login-shell default).
+# Where the eval client resolves cached HF datasets (this host's default cache).
 export HF_HUB_CACHE="${HF_HUB_CACHE:-/data/kylesayrs/hub}"
 # First start of a new engine config can exceed vLLM's 600 s default start-up budget.
 export VLLM_ENGINE_READY_TIMEOUT_S="${VLLM_ENGINE_READY_TIMEOUT_S:-1800}"
 mkdir -p logs
 
-source /home/kylesayrs/vllm/env/bin/activate
+source /data/kylesayrs/venvs/vllm-zaya-prod/bin/activate
 setsid ./serve.sh > logs/serve.log 2>&1 &
 SERVE_PID=$!
 # The readiness check also verifies the served model's identity, so a foreign server on this
@@ -29,11 +39,11 @@ until curl -sf "http://localhost:${PORT}/health" >/dev/null && curl -sf "http://
   sleep 10
 done
 
-source /home/kylesayrs/.venvs/glm53-penalty-inspect/bin/activate
+source /data/kylesayrs/venvs/inspect-zaya/bin/activate
 ./run_eval.sh "$@"
 
 # vLLM ignores SIGTERM and its workers survive the launcher: kill the whole process group and
-# wait until the GPU is actually free, so the chg reservation cannot be double-allocated.
+# wait until the GPU is actually free, so the GPU cannot be double-allocated.
 kill -9 -- -$SERVE_PID 2>/dev/null || kill -9 $SERVE_PID 2>/dev/null
 for i in $(seq 60); do
   USED=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i ${CUDA_VISIBLE_DEVICES} | tr -d ' ')

@@ -1,9 +1,10 @@
-# Inspect eval client env (run_eval.sh), bfcl. Generated 2026-12-08 with `pip freeze`.
-# Host: 8x NVIDIA B200 (183 GB), driver 610.43.02, CUDA 13.0, Python 3.12.13, Amazon Linux 2023.
-# Created for these runs: neuralmagic/inspect_evals fork branch
-# fix/bfcl-multi-turn-scorer-short-trajectories (commit f712a94, inspect-evals 0.22.0-dev,
-# bfcl task version 8-B) on inspect-ai 0.3.263 / openai 3.14.0; agent-client-protocol pinned to
-# 0.12.1 (the 1.1.0 the branch pulls breaks inspect-ai 0.3.263's ACP imports).
+# Inspect eval client env (run_eval.sh), bfcl. Generated 2026-12-09 with `pip freeze`.
+# Host: 8x NVIDIA H100 80GB shared with other tenants (h100-02), driver 580.126.09, CUDA 13.0, Python 3.12.9, RHEL 9.6.
+# Created for these runs, matching the sibling dirs' bfcl env: the neuralmagic/inspect_evals fork branch
+# fix/bfcl-multi-turn-scorer-short-trajectories (commit f712a94, inspect-evals 0.22.0-dev content carrying the
+# multi-turn scorer fix of UKGovernmentBEIS/inspect_evals#2544, see the README's Patches), inspect-ai 0.3.263,
+# openai 3.14.0, agent-client-protocol==0.12.1 (the 1.1.0 that resolves by default breaks inspect-ai 0.3.263's
+# ACP imports, "No module named 'acp.helpers'").
 agent-client-protocol==0.12.1
 aioboto3==15.5.0
 aiobotocore==2.25.1
@@ -27,8 +28,8 @@ datasets==5.2.0
 debugpy==1.8.22
 dill==0.4.1
 docstring_parser==0.18.0
-fastapi==0.165.2
-filelock==4.3.3
+fastapi==0.166.0
+filelock==4.4.1
 frozenlist==1.8.0
 fsspec==2026.6.0
 h11==0.16.0
@@ -69,7 +70,7 @@ packaging==26.4
 pandas==3.1.2
 pathlib_abc==0.5.2
 pillow==13.0.0
-platformdirs==4.14.9
+platformdirs==4.14.10
 propcache==0.5.4
 psutil==7.2.2
 pyarrow==26.0.1
@@ -80,7 +81,7 @@ python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 PyYAML==6.0.4
 referencing==0.37.0
-regex==2026.12.6
+regex==2026.12.8
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
